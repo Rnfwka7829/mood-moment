@@ -1,13 +1,20 @@
-import base64,json,os
-from openai import OpenAI
+import base64,json,os,io,urllib.request,urllib.error
 from PIL import Image
-import io
 import numpy as np
+
 def ask(prompt, photo=None):
-    content=[{'type':'text','text':prompt}]
-    if photo: content.append({'type':'image_url','image_url':{'url':'data:image/jpeg;base64,'+base64.b64encode(photo).decode()}})
-    r=OpenAI().chat.completions.create(model=os.getenv('MOOD_MODEL','gpt-4o-mini'),messages=[{'role':'user','content':content}],response_format={'type':'json_object'})
-    return json.loads(r.choices[0].message.content)
+    key=os.environ.get('GEMINI_API_KEY')
+    if not key: raise RuntimeError('GEMINI_API_KEY 미설정')
+    model=os.getenv('GEMINI_MODEL','gemini-2.5-flash-lite')
+    parts=[{'text':prompt}]
+    if photo: parts.append({'inline_data':{'mime_type':'image/jpeg','data':base64.b64encode(photo).decode()}})
+    payload={'contents':[{'parts':parts}],'generationConfig':{'responseMimeType':'application/json'}}
+    req=urllib.request.Request('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json','x-goog-api-key':key})
+    try:
+        with urllib.request.urlopen(req,timeout=25) as r: result=json.load(r)
+    except urllib.error.HTTPError as e:
+        raise RuntimeError('Gemini HTTP '+str(e.code)) from None
+    return json.loads(''.join(p.get('text','') for p in result['candidates'][0]['content']['parts'] if not p.get('thought')))
 def analyze_image(photo, use_ai):
     if use_ai: return ask('사진의 색감, 밝기, 사물, 상황, 분위기를 관찰해 한국어 JSON으로 반환: keywords (문자열), category (문자열). 실제 감정은 단정하지 마.',photo)
     a=np.asarray(Image.open(io.BytesIO(photo)).convert('RGB').resize((64,64)),dtype=float)

@@ -5,20 +5,30 @@ from tools.image_analysis import analyze_image,ask
 from tools.rag_search import search_rag
 from tools.data_analysis import analyze_data
 from tools.chart import generate_chart
+from tools.agent import run_agent
 app=FastAPI()
 E=['행복','설렘','만족','평온','일상','피곤','쓸쓸함','슬픔','불안']; S=dict(zip(E,[5,4,4,3,3,2,2,1,1]))
+@app.post('/api/index/analyze')
 @app.post('/api/analyze')
 def analyze(body:dict):
  try:
   photo=base64.b64decode(body['photo'].split(',')[1]); im=Image.open(io.BytesIO(photo)).convert('RGB'); im.thumbnail((1000,1000)); buf=io.BytesIO(); im.save(buf,format='JPEG'); photo=buf.getvalue()
-  ai=bool(os.getenv('OPENAI_API_KEY')) and bool(body.get('consent')); f=analyze_image(photo,ai); a=search_rag(f['keywords'],'emotion_guide.md',3); e='일상'
-  if ai: e=ask('검색 근거에 따라 추천 emotion JSON: '+json.dumps([f,a],ensure_ascii=False)).get('emotion','일상')
-  if e not in E:e='일상'
-  b=search_rag(e+' 작성 규칙','message_guide.md',3); msg=ask('검색 본문과 사진 특징을 반영한 한국어 한 문장 message JSON: '+json.dumps([f,a,b,e],ensure_ascii=False)).get('message','') if ai else f"{f['keywords'].split(',')[0]}으로 남겨 둔 오늘의 작은 순간도 소중하다."
-  return dict(emotion=e,recommended=e,score=S[e],category=f['category'],message=msg,sources=a+b,features=f,mode='AI' if ai else '시연',logs=['analyze_image','search_rag'])
- except Exception as exc: raise HTTPException(400,'사진 분석 실패: '+type(exc).__name__)
+  if not body.get('consent'): raise HTTPException(400,'사진 외부 전송 동의가 필요합니다.')
+  if not os.getenv('GEMINI_API_KEY'): raise HTTPException(503,'Vercel에 GEMINI_API_KEY를 설정하세요.')
+  return run_agent(str(body.get('goal','사진 분위기에 맞는 감정과 한 줄 문구 추천'))[:300],photo=photo)
+ except HTTPException: raise
+ except Exception as exc: raise HTTPException(502,'Gemini 분석 실패: '+(str(exc) if isinstance(exc,RuntimeError) else type(exc).__name__))
+
+@app.post('/api/index/report')
 @app.post('/api/report')
 def report(body:dict):
  if not body:return {'empty':True}
- df,s=analyze_data(body); figs=generate_chart(df,s)
- return {'mean':float(s['mean']),'std':float(s['std']),'max':int(s['max']),'min':int(s['min']),'counts':len(df),'ratio':s['ratio'].to_dict(),'by_day':s['by_day'].to_dict(),'by_month':s['by_month'].to_dict(),'charts':[json.loads(f.to_json()) for f in figs],'logs':['analyze_data','generate_chart']}
+ for d,r in body.items():
+  if not isinstance(r,dict) or r.get('emotion') not in E or type(r.get('score')) is not int or not 1<=r['score']<=5 or not isinstance(r.get('category'),str): raise HTTPException(400,'기록 입력 오류')
+ return run_agent('기록의 감정 점수 통계와 분포 차트 분석. 수치에 근거해 설명하고 진단하지 말 것.',records=body)
+
+from pathlib import Path
+from fastapi.responses import HTMLResponse
+@app.get("/", response_class=HTMLResponse)
+def home():
+ return (Path(__file__).resolve().parent.parent / "index.html").read_text(encoding="utf-8")

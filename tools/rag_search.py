@@ -87,5 +87,6 @@ def search_rag(query, filename=None, limit=3):
         if filename and doc['source']!=filename: continue
         body=doc['content']; heading=body.splitlines()[0]
         score=sum(w in body.lower() for w in words if len(w)>=2)
+        if score<=0: continue
         candidates.append(dict(source=doc['source']+' · '+heading,text=body,score=score))
     return sorted(candidates,key=lambda r:r['score'],reverse=True)[:limit]

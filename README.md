@@ -1,2 +1,2 @@
-# Mood Moment — Vercel
-GitHub 새 저장소에 이 폴더 내부 파일 전체를 업로드하고 Vercel New Project에서 저장소를 Import, Framework Preset Other, Deploy. 환경변수 OPENAI_API_KEY는 선택 사항이며 설정 후 재배포. API 키는 GitHub에 올리지 마세요. 기록은 브라우저 localStorage에 저장되며 기존 SQLite 기록은 개인정보 보호를 위해 포함하지 않았습니다. 브라우저 저장 한도 및 삭제에 유의하세요. AI 미사용 모드는 색감 기반 시연입니다. 독립 도구 중 저장은 JavaScript, 나머지는 Python 함수이며 에이전트 Tool Calling은 아닙니다.
+# Mood Moment
+사진과 사용자 확인 감정 기록을 분석하는 웹앱. Vercel에서 Framework Other로 배포하고 GEMINI_API_KEY 환경변수를 설정한다. GEMINI_MODEL은 선택 사항. 키는 공개하지 않는다. 사진 분석은 동의가 필요하며 리포트는 감정·점수·유형·날짜를 서버로 전송한다. 사진과 기록은 브라우저에 저장된다. documents는 프로젝트 자체 작성 기준이며 심리학 검증 자료가 아니다. data/sample.csv는 가상 검증 자료. 목표 예시: 사진 분위기에 맞는 감정 추천, 사진의 색감 중심 문구 추천. 조 번호와 배포 URL은 제출 전 기입. 실제 Gemini 호출과 배포 검증은 별도 필요.
